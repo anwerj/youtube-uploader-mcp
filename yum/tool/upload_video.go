@@ -68,6 +68,9 @@ func (t *UploadVideoTool) Define(context.Context) mcp.Tool {
 		mcp.WithBoolean("contains_synthetic_media",
 			mcp.Description("Optional. Set YouTube's disclosure for realistic AI-generated or meaningfully altered content. Omit to leave the field unset."),
 		),
+		mcp.WithBoolean("notify_subscribers",
+			mcp.Description("Optional. Whether YouTube notifies the channel's subscribers about the new video. Omit to use YouTube's default, which is to notify them. It can only be set at upload time."),
+		),
 	)
 }
 
@@ -95,6 +98,10 @@ func (t *UploadVideoTool) Handle(
 	}
 	madeForKids := request.GetBool("made_for_kids", false)
 	containsSynthetic, err := boolArg(request, "contains_synthetic_media")
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	notifySubscribers, err := boolArg(request, "notify_subscribers")
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
@@ -154,6 +161,7 @@ func (t *UploadVideoTool) Handle(
 		MadeForKids:            madeForKids,
 		PublishAt:              request.GetString("publish_at", ""),
 		ContainsSyntheticMedia: containsSynthetic,
+		NotifySubscribers:      notifySubscribers,
 	}
 
 	token := channel.Token

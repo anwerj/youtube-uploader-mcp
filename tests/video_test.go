@@ -6,6 +6,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -133,6 +134,64 @@ func (s *YumSuite) assertUploadSynthetic(want bool) {
 		}).
 		ExpectSuccessText(s.Ctx())
 	s.NoError(err)
+}
+
+func (s *YumSuite) TestUploadVideoNotifySubscribersFalse() {
+	s.assertUploadNotify(false)
+}
+
+func (s *YumSuite) TestUploadVideoNotifySubscribersTrue() {
+	s.assertUploadNotify(true)
+}
+
+func (s *YumSuite) assertUploadNotify(want bool) {
+	notifyAssert := func(req *http.Request) int {
+		s.Equal(strconv.FormatBool(want), req.URL.Query().Get("notifySubscribers"))
+		return 0
+	}
+
+	s.mock.Add("upload_video_notify_"+strconv.FormatBool(want)+"_request", "upload_video_response").Respond(
+		httpmatter.RequestResponse(notifyAssert))
+	s.mock.Init()
+
+	_, err := s.OnServer("default").
+		WithMethod("tools/call").
+		WithParams(mcp.Params{
+			"name": "upload_video",
+			"arguments": mcp.Params{
+				"channel_id":         "mock-channel-id",
+				"file_path":          "./data/videos/video_1.mp4",
+				"description":        "mock-description",
+				"title":              "mock-title",
+				"tags":               "mock-tag1",
+				"category_id":        "mock-category-id",
+				"notify_subscribers": want,
+			},
+		}).
+		ExpectSuccessText(s.Ctx())
+	s.NoError(err)
+}
+
+func (s *YumSuite) TestUploadVideoNotifySubscribersInvalid() {
+	s.mock.Init()
+
+	result, err := s.OnServer("default").
+		WithMethod("tools/call").
+		WithParams(mcp.Params{
+			"name": "upload_video",
+			"arguments": mcp.Params{
+				"channel_id":         "mock-channel-id",
+				"file_path":          "./data/videos/video_1.mp4",
+				"description":        "mock-description",
+				"title":              "mock-title",
+				"tags":               "mock-tag1",
+				"category_id":        "mock-category-id",
+				"notify_subscribers": "sometimes",
+			},
+		}).
+		Call(s.Ctx(), 1, true)
+	s.NoError(err)
+	s.Contains(result.Content[0].(mcp.TextContent).Text, "notify_subscribers must be a boolean")
 }
 
 func (s *YumSuite) TestUploadVideoMadeForKidsTrue() {
